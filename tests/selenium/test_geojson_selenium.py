@@ -141,10 +141,17 @@ def test_geojson_on_each_feature(driver):
 
 @pytest.mark.parametrize("localize", [True, False])
 @pytest.mark.parametrize(
+    "properties, expected",
+    [({"name": "second"}, ["second", ""]), (None, ["", ""])],
+    ids=["missing-property", "null-properties"],
+)
+@pytest.mark.parametrize(
     "detail_type, event",
     [(folium.GeoJsonPopup, "click"), (folium.GeoJsonTooltip, "mouseover")],
 )
-def test_geojson_detail_missing_property(driver, detail_type, event, localize):
+def test_geojson_detail_missing_property(
+    driver, detail_type, event, properties, expected, localize
+):
     """A feature that lacks one of the fields shows an empty cell for it."""
     data = {
         "type": "FeatureCollection",
@@ -156,7 +163,7 @@ def test_geojson_detail_missing_property(driver, detail_type, event, localize):
             },
             {
                 "type": "Feature",
-                "properties": {"name": "second"},
+                "properties": properties,
                 "geometry": {"type": "Point", "coordinates": [1.0, 0.0]},
             },
         ],
@@ -177,5 +184,5 @@ def test_geojson_detail_missing_property(driver, detail_type, event, localize):
         )
         table = driver.wait_until(f".{detail.class_name} table")
         cells = table.find_elements(By.CSS_SELECTOR, "td")
-        assert [cell.text for cell in cells] == ["second", ""]
+        assert [cell.text for cell in cells] == expected
         driver.verify_js_logs()

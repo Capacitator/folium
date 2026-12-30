@@ -1241,7 +1241,7 @@ class GeoJsonDetail(MacroElement):
         `<tr>{% if this.labels %}
             <th>${aliases[i]{% if this.localize %}.toLocaleString(){% endif %}}</th>
             {% endif %}
-            <td>${escapeHtml(handleObject(layer.feature.properties[v]){% if this.localize %}.toLocaleString(){% endif %})}</td>
+            <td>${escapeHtml(handleObject((layer.feature.properties || {})[v]){% if this.localize %}.toLocaleString(){% endif %})}</td>
         </tr>`).join(''))
     +'</table>';
     div.innerHTML=table;
@@ -1327,18 +1327,23 @@ class GeoJsonDetail(MacroElement):
         figure = self.get_root()
         if isinstance(self._parent, GeoJson):
             features = self._geojson_features()
-            keys = tuple(
-                (features[0].get("properties") or {}).keys() if features else []
-            )
             self.warn_for_geometry_collections()
         elif isinstance(self._parent, TopoJson):
-            keys = tuple(self._parent._get_geometries()[0]["properties"].keys())
+            features = self._parent._get_geometries()
         else:
             raise TypeError(
                 f"You cannot add a {self._name} to anything other than a "
                 "GeoJson or TopoJson object."
             )
-        keys = tuple(x for x in keys if x not in ("style", "highlight"))
+        # Each feature can have different properties, so collect them from all.
+        keys = tuple(
+            dict.fromkeys(
+                key
+                for feature in features
+                for key in (feature.get("properties") or {})
+                if key not in ("style", "highlight")
+            )
+        )
         for value in self.fields:
             assert (
                 value in keys

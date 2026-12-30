@@ -203,6 +203,46 @@ def test_geojson_geometry_detail_unknown_field(detail_type):
 
 
 @pytest.mark.parametrize("detail_type", [folium.GeoJsonPopup, folium.GeoJsonTooltip])
+@pytest.mark.parametrize("properties", [{"kind": "path"}, {}, None])
+def test_geojson_detail_field_not_in_first_feature(detail_type, properties):
+    """A field is available if any of the features has it."""
+    features = [
+        {
+            "type": "Feature",
+            "geometry": {"type": "Point", "coordinates": [0, 0]},
+            "properties": props,
+        }
+        for props in (properties, {"name": "A"})
+    ]
+
+    map_ = folium.Map()
+    geojson = folium.GeoJson({"type": "FeatureCollection", "features": features})
+    geojson.add_to(map_)
+    detail_type(fields=["name"]).add_to(geojson)
+
+    assert 'let fields = ["name"]' in map_.get_root().render()
+
+
+@pytest.mark.parametrize("detail_type", [folium.GeoJsonPopup, folium.GeoJsonTooltip])
+@pytest.mark.parametrize("extra", [{"properties": {"kind": "path"}}, {}])
+def test_topojson_detail_field_not_in_first_geometry(detail_type, extra):
+    """A field is available if any of the geometries has it."""
+    point = {"type": "Point", "coordinates": [0, 0]}
+    geometries = [{**point, **extra}, {**point, "properties": {"name": "A"}}]
+    topology = {
+        "type": "Topology",
+        "objects": {"shapes": {"type": "GeometryCollection", "geometries": geometries}},
+        "arcs": [],
+    }
+
+    map_ = folium.Map()
+    topojson = folium.TopoJson(topology, "objects.shapes").add_to(map_)
+    detail_type(fields=["name"]).add_to(topojson)
+
+    assert 'let fields = ["name"]' in map_.get_root().render()
+
+
+@pytest.mark.parametrize("detail_type", [folium.GeoJsonPopup, folium.GeoJsonTooltip])
 def test_geojson_detail_escapes_html(detail_type):
     """Property values and aliases are escaped before innerHTML."""
     feature = {
@@ -216,7 +256,7 @@ def test_geojson_detail_escapes_html(detail_type):
     detail_type(fields=["name"], aliases=["<b>Name</b>"]).add_to(geojson)
 
     rendered = map_.get_root().render()
-    assert "escapeHtml(handleObject(layer.feature.properties[v])" in rendered
+    assert "escapeHtml(handleObject((layer.feature.properties || {})[v])" in rendered
     assert "\\u0026lt;b\\u0026gt;Name\\u0026lt;/b\\u0026gt;" in rendered
     assert "<b>Name</b>" not in rendered
 
